@@ -204,6 +204,9 @@ if ~isempty(zero_idx)==1
                 tf_cust_ant_idx=find(matches(data_header,'TF_Custom_Ant_Pattern'));
                 tf_custom_ant_pat=temp_single_cell_sim_data{tf_cust_ant_idx};
 
+                tf_ant_square_idx=find(matches(data_header,'tf_ant_square'));
+                tf_ant_square_pattern=temp_single_cell_sim_data{tf_ant_square_idx}
+
                 disp_TextArea_PastText(app,strcat('Part0 Grid Points: Line 207'))
                 if tf_custom_ant_pat==1
                     disp_TextArea_PastText(app,strcat('Part0 Grid Points: Line 209'))
@@ -303,6 +306,120 @@ if ~isempty(zero_idx)==1
                         % ylabel('Gain G(\phi) (dBi)');
                         % grid on;
                         disp_TextArea_PastText(app,strcat('Part0 Grid Points: Line 299'))
+
+
+                    elseif matches(temp_str_ant_pattern,'itu_antenna_appendix8_annex3')
+                        %%%%%%%%%ITU_AP8_AN3 %%%%2020 Appendix 8, Annex 3
+                        col_ant_dia_idx=find(matches(data_header,'ant_diamter_m'));
+                        temp_ant_diamter=temp_single_cell_sim_data{col_ant_dia_idx};
+                        ant_diamter_m=temp_ant_diamter %%%%%meters
+                        col_ant_gain_idx=find(matches(data_header,'rx_ant_gain_mb'));
+                        temp_ant_gain=temp_single_cell_sim_data{col_ant_gain_idx};
+                        ant_gain_dBi=temp_ant_gain; %%%%%%%%dBi
+                        array_ant_phi=0:0.1:180; %%%%%%%The steps to calculate antenna pattern
+                        [array_ant_gain]=itu_antenna_appendix8_annex3(app,FreqMHz,ant_diamter_m,ant_gain_dBi,array_ant_phi);
+
+
+                        %%%%%%%%%%%%%%Plot and Save
+                        fig1=figure;
+                        hold on;
+                        plot(array_ant_gain(:,1),array_ant_gain(:,2),'-b')
+                        xlabel('Elevation [Degree]')
+                        ylabel('Antenna Gain')
+                        grid on;
+                        title({strcat(data_label1,': itu antenna appendix8 annex3')})
+                        filename1=strcat(data_label1,'_itu_antenna_appendix8_annex3.png');
+                        retry_save=1;
+                        while(retry_save==1)
+                            try
+                                saveas(gcf,char(filename1))
+                                pause(0.1);
+                                retry_save=0;
+                            catch
+                                retry_save=1;
+                                pause(0.1)
+                            end
+                        end
+                        pause(0.1)
+                        close(fig1)
+
+
+                        % % % % % % % % % %%%%%%%%%%%This should probably be done on the server, since the
+                        % % % % % % % % % %%%%%%%%%%%antenna patterns will increase the cell_sim_data to a large
+                        % % % % % % % % % %%%%%%%%%%%size
+
+                        col_gs_azimuth_idx=find(matches(data_header,'gs_azimuth'));
+                        gs_azimuth=temp_single_cell_sim_data{col_gs_azimuth_idx};
+                        col_gs_elevation_idx=find(matches(data_header,'gs_elevation'));
+                        gs_elevation=temp_single_cell_sim_data{col_gs_elevation_idx};
+
+                        if tf_ant_square_pattern==1
+                            array_azi=0:1:360;
+                            num_azi=length(array_azi);
+                            array_azi_gain=NaN(num_azi,1);
+                            for i=1:1:num_azi
+                                temp_azi=array_azi(i);
+
+                                %%%Find the deltas in azimuth and elevation
+                                delta_azi=abs(gs_azimuth-temp_azi);
+                                delta_ele=abs(gs_azimuth-gs_elevation);
+
+                                %%%%%%%%%%%%%A simplified, worst-case calculation.
+                                if delta_azi<gs_elevation
+                                    min_azi=gs_elevation;
+                                else
+                                    min_azi=min(horzcat(delta_ele,delta_azi));
+                                end
+
+                                nn_idx=nearestpoint_app(app,min_azi,array_ant_gain(:,1));
+                                array_azi_gain(i)=array_ant_gain(nn_idx,2);
+                            end
+                            custom_antenna_pattern=horzcat(array_azi',array_azi_gain);
+                        else
+                            %%%%%%%%a^2+b^2=c^2
+                            array_azi=0:1:360;
+                            num_azi=length(array_azi);
+                            array_azi_gain=NaN(num_azi,1);
+                            for i=1:1:num_azi
+                                temp_azi=array_azi(i);
+
+                                %%%Find the deltas in azimuth and elevation
+                                delta_azi=abs(gs_azimuth-temp_azi);
+
+                                %%%%%%%%a^2+b^2=c^2
+                                delta_azi
+                                gs_elevation
+                                min_azi=sqrt(delta_azi^2+gs_elevation^2);
+                                nn_idx=nearestpoint_app(app,min_azi,array_ant_gain(:,1));
+                                min_azi
+                                nn_idx
+                                array_azi_gain(i)=array_ant_gain(nn_idx,2);
+                            end
+                            custom_antenna_pattern=horzcat(array_azi',array_azi_gain);
+                        end
+
+                        %%%%%%%%%%%%%%Plot and Save
+                        fig1=figure;
+                        hold on;
+                        plot(array_azi,array_azi_gain,'-b')
+                        xlabel('Azimuth [Degree]')
+                        ylabel('Antenna Gain')
+                        grid on;
+                        title({strcat(data_label1,':  gs azimuth:',num2str(round(gs_azimuth)),':  gs elevation:',num2str(round(gs_elevation)))})
+                        filename1=strcat(data_label1,'_custom_ant_gain.png');
+                        retry_save=1;
+                        while(retry_save==1)
+                            try
+                                saveas(gcf,char(filename1))
+                                pause(0.1);
+                                retry_save=0;
+                            catch
+                                retry_save=1;
+                                pause(0.1)
+                            end
+                        end
+                        pause(0.1)
+                        close(fig1)
                     else
                         disp_TextArea_PastText(app,strcat('Part0 Grid Points: Line 301, PAUSE: Need to do another custom pattern'))
                         pause;
@@ -402,13 +519,19 @@ if ~isempty(zero_idx)==1
                 %custom_antenna_pattern
                 max_ant_gain=max(custom_antenna_pattern(:,2))
                 norm_custom_antenna_pattern=custom_antenna_pattern;
-                norm_custom_antenna_pattern(:,2)=custom_antenna_pattern(:,2)-max_ant_gain;
+                if matches(temp_str_ant_pattern,'itu_antenna_appendix8_annex3')
+                    norm_custom_antenna_pattern(:,2)=custom_antenna_pattern(:,2);
+                else
+                    norm_custom_antenna_pattern(:,2)=custom_antenna_pattern(:,2)-max_ant_gain;
+                end
 
                 % figure;
                 % hold on;
                 % plot(norm_custom_antenna_pattern(:,1),norm_custom_antenna_pattern(:,2),'-b')
                 % grid on;
                 % pause(0.1)
+                % 
+                % required_pathloss
 
 
                 %%%%%%%%%%%%%%Calculate the required pathloss for each azimuth step

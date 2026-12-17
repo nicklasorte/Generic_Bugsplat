@@ -39,6 +39,7 @@ for miti_idx=1:1:num_miti
     num_cen=length(mid_lon);
     inside_over_idx=NaN(num_cen,1);
     for k=1:1:num_cen
+        k/num_cen*100
         if ~isempty(temp_overlap_poly)
             temp_inside_idx=find(isinterior(temp_overlap_poly,mid_lon(k),mid_lat(k)));
             if ~isempty(temp_inside_idx)
@@ -56,6 +57,7 @@ for miti_idx=1:1:num_miti
     num_cen=length(mid_lon);
     inside_xor_idx=NaN(num_cen,1);
     for k=1:1:num_cen
+        k/num_cen*100
         if ~isempty(temp_xor_poly)
             temp_inside_idx=find(isinterior(temp_xor_poly,mid_lon(k),mid_lat(k)));
             if ~isempty(temp_inside_idx)
